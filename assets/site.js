@@ -54,21 +54,33 @@ document.addEventListener("change", function (e) {
   var el = e.target, form = el.form;
   if (!form || !form.matches("form.breakdance-form")) return;
   var name = el.getAttribute("name");
-  if (name === "fields[property_type]") {
-    var sizeSel = form.querySelector('[name="fields[property_size]"]'), cfg = SIZE_OPTIONS[el.value];
-    var label = sizeSel.closest(".breakdance-form-field").querySelector("label");
-    sizeSel.innerHTML = "";
-    var first = document.createElement("option"); first.value = ""; first.textContent = cfg ? "Select..." : "Select type of property first"; sizeSel.appendChild(first);
-    if (cfg) cfg[1].forEach(function (o) { var op = document.createElement("option"); op.value = op.textContent = o; sizeSel.appendChild(op); });
-    label.firstChild.textContent = " " + (cfg ? cfg[0] : "Size of property");
-    toggleNote(form, "");
-  }
+  if (name === "fields[property_type]") { fillSize(form, el.value); toggleNote(form, ""); }
   if (name === "fields[property_size]") toggleNote(form, el.value);
   if (name === "fields[interested_in]") {
     var pn = form.querySelector(".soab-personal-note");
     if (pn) pn.style.display = el.value === "Something for myself" ? "block" : "none";
   }
 });
+// The size list depends on the type, so keep it greyed out (disabled) until a type is picked.
+// Otherwise visitors open it first, see only "Select type of property first" and think the form is broken.
+function fillSize(form, type) {
+  var sizeSel = form.querySelector('[name="fields[property_size]"]'); if (!sizeSel) return;
+  var cfg = SIZE_OPTIONS[type], keep = sizeSel.value;
+  var label = sizeSel.closest(".breakdance-form-field").querySelector("label");
+  sizeSel.innerHTML = "";
+  var first = document.createElement("option"); first.value = ""; first.textContent = cfg ? "Select..." : "Choose type of property first"; sizeSel.appendChild(first);
+  if (cfg) cfg[1].forEach(function (o) { var op = document.createElement("option"); op.value = op.textContent = o; sizeSel.appendChild(op); });
+  if (cfg && cfg[1].indexOf(keep) > -1) sizeSel.value = keep;
+  label.firstChild.textContent = " " + (cfg ? cfg[0] : "Size of property");
+  sizeSel.disabled = !cfg;
+  sizeSel.style.opacity = cfg ? "" : ".5";
+  sizeSel.style.cursor = cfg ? "" : "not-allowed";
+}
+function initSizeFields() {
+  document.querySelectorAll('form.breakdance-form [name="fields[property_type]"]').forEach(function (t) { fillSize(t.form, t.value); });
+}
+initSizeFields();
+window.addEventListener("pageshow", initSizeFields); // back button may restore a chosen type
 function toggleNote(form, size) {
   var note = form.querySelector(".soab-eshop-note"); if (!note) return;
   var title = SMALL[size];

@@ -1,7 +1,7 @@
-// Cookie wall (Kriton, 22 Dec 2026): the site cannot be used until the visitor clicks "Accept all".
-// It changes the settings of the cookie banner before the banner starts: the page is covered, there is no
-// "Accept necessary" button and no settings link. Loaded on every page except the cookie, privacy and terms pages,
-// which must stay readable. Search engines never see the banner (hide_from_bots), so they are not blocked.
+// Cookie wall (Kriton, 22 Dec 2026): works like the banner on sunofabeach.com. The page is dimmed and cannot be
+// used until the visitor chooses: "Accept", or "Preferences", where they can reject all or pick. It changes the
+// settings of the cookie banner before the banner starts. Loaded on every page except the cookie, privacy and terms
+// pages. Search engines never see the banner (hide_from_bots), so they are not blocked.
 // To switch the wall off: remove the <script src="/assets/wall.js"> line from the pages (or empty this file).
 (function () {
   var d = window.pressidiumCCClientDetails;
@@ -10,18 +10,23 @@
   s.force_consent = true;
   s.cookie_domain = location.hostname; // so the choice is also remembered on previews and staging
   s.gui_options = s.gui_options || {};
-  s.gui_options.consent_modal = { layout: "box", position: "middle center", transition: "zoom", swap_buttons: false };
+  s.gui_options.consent_modal = { layout: "box", position: "middle center", transition: "zoom", swap_buttons: true };
   Object.keys(s.languages || {}).forEach(function (k) {
     var m = s.languages[k].consent_modal;
     if (!m) return;
-    m.title = "Cookies";
-    m.description = 'We use cookies to run this site, to measure traffic and to show you relevant ads. To continue, please accept them. <a href="/cookie-policy/" class="cc-link">Cookie policy</a>';
-    m.primary_btn = { text: "Accept all", role: "accept_all" };
-    delete m.secondary_btn;
+    m.title = "";
+    m.description = 'This website uses cookies to ensure you get the best experience. <a href="/cookie-policy/" class="cc-link">Learn more</a>';
+    m.primary_btn = { text: "Accept", role: "accept_all" };
+    m.secondary_btn = { text: "Preferences", role: "settings" };
   });
   if (d.additional_options && d.additional_options.floating_button) d.additional_options.floating_button.enabled = false;
   // Cover the page properly and stop it scrolling while the wall is up
   var css = document.createElement("style");
-  css.textContent = "html.force--consent.show--consent{overflow:hidden}html.force--consent.show--consent #cm-ov{background:#1d1d16!important;opacity:.82!important;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}";
+  css.textContent = "html.force--consent.show--consent{overflow:hidden}" +
+    "html.force--consent #cm-ov{background:#1d1d16!important;opacity:.6!important}" +
+    "html.force--consent #cm{text-align:center;max-width:26em}" +
+    "html.force--consent #c-ttl:empty{display:none}" +
+    "html.force--consent #c-bns{align-items:center;gap:.5rem}html.force--consent #c-bns button{flex:1;margin:0}" +
+    "html.force--consent #c-bns.swap button:first-child,html.force--consent #c-bns.swap button:first-child:hover{background:transparent;text-decoration:underline}";
   document.head.appendChild(css);
 })();

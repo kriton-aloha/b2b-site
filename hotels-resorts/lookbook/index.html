@@ -14,9 +14,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Enriqueta:wght@400;500;600&family=Manrope:wght@300..700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/consent.css">
-<script src="/assets/consent.js"></script>
-<script src="/assets/wall.js"></script>
 <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','GTM-PV63JX5');</script>
 <style>
 /* Lookbook: one long page of full-width sections; photo + text side by side on desktop, stacked on phones. */
@@ -568,7 +565,6 @@ if('IntersectionObserver' in window){
 update(); deck.focus({preventScroll:true});
 </script>
 
-<script src="/assets/lead.js"></script>
 <script>
 // "My selection": tap ♡ on products, then request an offer with quantities. Sends like the site's Hospitality form.
 (function(){
@@ -618,8 +614,10 @@ update(); deck.focus({preventScroll:true});
   const SIZES={"Hotel":["Number of rooms",["1–19 rooms","20–29 rooms","30–49 rooms","50–99 rooms","100+ rooms"]],"Resort":["Number of rooms",["1–19 rooms","20–29 rooms","30–49 rooms","50–99 rooms","100+ rooms"]],"Boutique hotel":["Number of rooms",["1–19 rooms","20–29 rooms","30–49 rooms","50–99 rooms","100+ rooms"]],"Villas":["Number of villas you manage",["1 villa","2–4 villas","5–10 villas","10+ villas"]],"Beach club":["Number of sunbeds",["Under 50 sunbeds","50–100 sunbeds","100–200 sunbeds","200+ sunbeds"]],"Yacht":["Number of yachts",["1 yacht","2–5 yachts","6+ yachts"]],"Rooms to let / apartments":["Number of units",["1–5 units","6–19 units","20+ units"]],"Other":["Number of units",["1–5 units","6–19 units","20+ units"]]};
   const type=document.getElementById('rq-type'), size=document.getElementById('rq-size');
   type.onchange=()=>{ const c=SIZES[type.value]; document.getElementById('rq-size-l').textContent=c?c[0]:'Size'; size.innerHTML='<option value="">'+(c?'Select…':'Select type of property first')+'</option>'+(c?c[1].map(o=>'<option>'+o+'</option>').join(''):''); };
-  // the qualified rule and the lead source (UTMs, click ids) are shared with the site: assets/lead.js
-  const qualified=d=>SOAB.qualification(FORM,d);
+  function qualified(d){ const t=d.property_type||'', s=d.property_size||'';
+    if(/^(Hotel|Resort|Boutique hotel)$/.test(t)) return /^(20|30|50|100)/.test(s)?[true,t+', '+s]:[false,t+' under 20 rooms'];
+    if(t==='Villas') return [/^(5|10)/.test(s),'Villas, '+s]; if(t==='Beach club') return [/^(50|100|200)/.test(s),'Beach club, '+s];
+    if(t==='Yacht') return [/^(2|6)/.test(s),'Yachts, '+s]; return [false,t||'Property type not given']; }
   const T0=Date.now(), FORM='Hospitality Contact Form', GUID='f75f542e-a8be-47aa-9e36-3c9b716f4819';
   const ref=new URLSearchParams(location.search).get('ref')||'';
   const form=document.getElementById('rq'), msg=document.getElementById('rq-msg'), go=document.getElementById('rq-go');
@@ -634,12 +632,12 @@ update(); deck.focus({preventScroll:true});
     d.hosp_interest=picks.length?picks.join('; '):'';
     d.message=[picks.length?'Selected in the Hospitality Lookbook:\n- '+picks.join('\n- '):'', d.message].filter(Boolean).join('\n\n');
     const q=qualified(d); d._qualified=q[0]?'Yes':'No'; d._qualified_reason=q[1];
-    const src='Hospitality Lookbook'+(ref?' (ref '+ref+')':'')+(document.referrer?' · from '+document.referrer:'')+(SOAB.hasTags()?' · '+SOAB.sourceText():'');
+    const src='Hospitality Lookbook'+(ref?' (ref '+ref+')':'')+(document.referrer?' · from '+document.referrer:'');
     const summary='B2B site – '+FORM+' (/hotels-resorts/lookbook/)\nQualified: '+d._qualified+' ('+q[1]+')\n\n'+[['Type of property',d.property_type],['Size',d.property_size],['Needed by',d.delivery_date],['Phone',d.phone]].filter(r=>r[1]).map(r=>r[0]+': '+r[1]).join('\n')+'\n\n'+d.message+'\n\nSource: '+src;
     go.disabled=true; go.textContent='Sending…';
     const hs=fetch('https://api.hsforms.com/submissions/v3/integration/submit/143463613/'+GUID,{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({fields:[['email',d.email],['firstname',d['full name']],['company',d['company name']],['phone',d.phone],['message',summary]].filter(f=>f[1]).map(f=>({name:f[0],value:f[1]})),context:{pageUri:location.href,pageName:document.title}})}).then(r=>{ if(!r.ok) throw r.status; });
-    const em=fetch('/api/enquiry',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({},d,{_form:FORM,_page:'/hotels-resorts/lookbook/',_t:T0,_source:src,_attr:SOAB.ATTR,_ref:ref}))}).then(r=>{ if(!r.ok) throw r.status; });
+    const em=fetch('/api/enquiry',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({},d,{_form:FORM,_page:'/hotels-resorts/lookbook/',_t:T0,_source:src}))}).then(r=>{ if(!r.ok) throw r.status; });
     const res=await Promise.allSettled([hs,em]);
     go.disabled=false; go.textContent='Send request';
     if(res.some(r=>r.status==='fulfilled')){

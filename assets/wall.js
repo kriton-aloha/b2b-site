@@ -15,7 +15,7 @@
     var m = s.languages[k].consent_modal;
     if (!m) return;
     m.title = "";
-    m.description = 'This website uses cookies to ensure you get the best experience. <a href="/cookie-policy/" class="cc-link">Learn more</a>';
+    m.description = '<svg class="wall-cookie" viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5"/><path d="M8.5 8.5v.01"/><path d="M16 15.5v.01"/><path d="M12 12v.01"/><path d="M11 17v.01"/><path d="M7 14v.01"/></svg>This website uses cookies to ensure you get the best experience. <a href="/cookie-policy/" class="cc-link">Learn more</a>';
     m.primary_btn = { text: "Accept", role: "accept_all" };
     m.secondary_btn = { text: "Preferences", role: "settings" };
   });
@@ -26,6 +26,7 @@
     "html.force--consent #cm-ov{background:#1d1d16!important;opacity:.6!important}" +
     "html.force--consent #cm{text-align:center;max-width:26em}" +
     "html.force--consent #c-ttl:empty{display:none}" +
+    "html.force--consent .wall-cookie{display:block;margin:0 auto .8em}" +
     "html.force--consent #c-bns{align-items:center;gap:.5rem}html.force--consent #c-bns button{flex:1;margin:0}" +
     "html.force--consent #c-bns.swap button:first-child,html.force--consent #c-bns.swap button:first-child:hover{background:transparent;text-decoration:underline}";
   document.head.appendChild(css);

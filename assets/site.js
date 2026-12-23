@@ -34,21 +34,9 @@ var SIZE_OPTIONS = {
 var SMALL = { "1–19 rooms": "Equipping a smaller hotel?", "1 villa": "Equipping a villa?", "2–4 villas": "Equipping a few villas?",
   "1 yacht": "Equipping a yacht?", "1–5 units": "Equipping a smaller property?", "6–19 units": "Equipping a smaller property?" };
 
-// Qualified = the kind of buyer we want Meta/LinkedIn to find more of
-function qualification(formName, d) {
-  var size = d.property_size || "", type = d.property_type || "";
-  if (formName === "Welcome Gifts Contact Form") return /^(100|250|500)/.test(d.number_gifts || "") ? [true, "Welcome gifts, " + d.number_gifts] : [false, "Welcome gifts, under 100"];
-  if (formName === "Hospitality Contact Form") {
-    if (/^(Hotel|Resort|Boutique hotel)$/.test(type)) return /^(20|30|50|100)/.test(size) ? [true, type + ", " + size] : [false, type + " under 20 rooms"];
-    if (type === "Villas") return /^(5|10)/.test(size) ? [true, "Villas, " + size] : [false, "Villas, " + size];
-    if (type === "Beach club") return /^(50|100|200)/.test(size) ? [true, "Beach club, " + size] : [false, "Beach club, " + size];
-    if (type === "Yacht") return /^(2|6)/.test(size) ? [true, "Yachts, " + size] : [false, "Single yacht"];
-    return [false, type || "Property type not given"];
-  }
-  if (formName === "Corporate Gifts Contact Form") return /^(100|300|1,000)/.test(d.estim_num_gifts || "") ? [true, "Corporate, " + d.estim_num_gifts + " gifts"] : [false, "Corporate, under 100 gifts"];
-  if (formName === "Social Events Contact Form") return /^(100|300)/.test(d.attending_guests || "") ? [true, "Event, " + d.attending_guests + " guests"] : [false, "Event, under 100 guests"];
-  return [false, "General enquiry"];
-}
+// The qualified-lead rule and the lead source (UTMs, click ids) live in assets/lead.js,
+// shared with the presentation pages and the server. Change the rule there only.
+var qualification = SOAB.qualification, ATTR = SOAB.ATTR, sourceText = SOAB.sourceText;
 
 document.addEventListener("change", function (e) {
   var el = e.target, form = el.form;
@@ -97,7 +85,7 @@ function cookie(name) {
   return m ? decodeURIComponent(m[1]) : undefined;
 }
 
-// ---------- Lead source (UTMs / click IDs), kept for the visit ----------
+// ---------- Where each form goes after a successful enquiry ----------
 var THANK_YOU = {
   "Hospitality Contact Form": "/thank-you/hospitality/",
   "Welcome Gifts Contact Form": "/thank-you/welcome-gifts/",
@@ -105,34 +93,6 @@ var THANK_YOU = {
   "Social Events Contact Form": "/thank-you/events/",
   "Generic Contact Form": "/thank-you/general/"
 };
-var ATTR = (function () {
-  var keys = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "gclid", "fbclid", "li_fat_id"];
-  var q = new URLSearchParams(location.search), now = {}, has = false, saved = null;
-  keys.forEach(function (k) { if (q.get(k)) { now[k] = q.get(k).slice(0, 200); has = true; } });
-  try { saved = JSON.parse(sessionStorage.getItem("soab_attr") || "null"); } catch (_) {}
-  if (has || !saved) {
-    now.landing_page = location.pathname;
-    var ref = document.referrer && new URL(document.referrer).host !== location.host ? document.referrer : "";
-    if (ref) now.referrer = ref.slice(0, 200);
-    saved = now;
-    try { sessionStorage.setItem("soab_attr", JSON.stringify(saved)); } catch (_) {}
-  }
-  return saved || {};
-})();
-function sourceText() {
-  var a = ATTR, parts = [];
-  if (a.utm_source || a.utm_medium) parts.push((a.utm_source || "?") + " / " + (a.utm_medium || "?"));
-  if (a.utm_campaign) parts.push("campaign: " + a.utm_campaign);
-  if (a.utm_content) parts.push("ad: " + a.utm_content);
-  if (a.utm_term) parts.push("keyword: " + a.utm_term);
-  if (a.gclid) parts.push("Google Ads click");
-  if (a.fbclid) parts.push("Meta click");
-  if (a.li_fat_id) parts.push("LinkedIn click");
-  if (!parts.length) parts.push(a.referrer ? "referral: " + a.referrer.replace(/^https?:\/\//, "").split("/")[0] : "direct / organic");
-  if (a.landing_page) parts.push("landed on " + a.landing_page);
-  return parts.join(", ");
-}
-
 function sendHubspot(formName, d, summary) {
   var guid = HUBSPOT_FORMS[formName] || HUBSPOT_FORMS["Generic Contact Form"];
   // HubSpot keeps only "firstname" for these forms, so send the full name there (as the old site did)
@@ -187,10 +147,11 @@ document.addEventListener("submit", function (e) {
   function done(isBot) {
     form.reset();
     form.style.display = "none";
+    msg.textContent = "Your message has been received!";
+    // A bot (hidden field filled) gets the plain message only: no success class, so no conversion is counted.
+    if (isBot) { msg.className = "enquiry-msg"; return; }
     // class kept from the old site: GTM fires the lead conversions when this becomes visible
     msg.className = "enquiry-msg breakdance-form-message breakdance-form-message--success";
-    msg.textContent = "Your message has been received!";
-    if (isBot) return;
     var journey = (THANK_YOU[formName] || THANK_YOU["Generic Contact Form"]).split("/")[2];
     var dl = (window.dataLayer = window.dataLayer || []);
     dl.push({ event: "enquiry_submitted", form_name: formName, journey: journey, qualified: d._qualified === "Yes" });

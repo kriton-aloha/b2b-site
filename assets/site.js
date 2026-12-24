@@ -136,6 +136,15 @@ document.addEventListener("submit", function (e) {
   var formName = "";
   try { formName = JSON.parse(form.dataset.options || "{}").name || ""; } catch (_) {}
 
+  // The email in scrambled form (SHA-256), so Google can match the enquiry to an ad click. Used only after cookie consent.
+  // (Meta does the same by itself: "automatic advanced matching" is switched on for the pixel.)
+  var emailNorm = String(d.email || "").trim().toLowerCase(), emailHash = "";
+  try {
+    crypto.subtle.digest("SHA-256", new TextEncoder().encode(emailNorm)).then(function (buf) {
+      emailHash = Array.prototype.map.call(new Uint8Array(buf), function (b) { return ("0" + b.toString(16)).slice(-2); }).join("");
+    });
+  } catch (_) {}
+
   var msg = form.parentNode.querySelector(".enquiry-msg");
   if (!msg) {
     msg = document.createElement("div");
@@ -154,8 +163,11 @@ document.addEventListener("submit", function (e) {
     msg.className = "enquiry-msg breakdance-form-message breakdance-form-message--success";
     var journey = (THANK_YOU[formName] || THANK_YOU["Generic Contact Form"]).split("/")[2];
     var dl = (window.dataLayer = window.dataLayer || []);
-    dl.push({ event: "enquiry_submitted", form_name: formName, journey: journey, qualified: d._qualified === "Yes" });
-    if (d._qualified === "Yes") dl.push({ event: "enquiry_qualified", form_name: formName, journey: journey });
+    var cc = window.pressidiumCookieConsent, adsOk = false;
+    try { adsOk = !!(cc && cc.allowedCategory("targeting")); } catch (_) {}
+    var match = adsOk && emailHash ? emailHash : undefined; // undefined also clears a value left by an earlier push
+    dl.push({ event: "enquiry_submitted", form_name: formName, journey: journey, qualified: d._qualified === "Yes", email_sha256: match });
+    if (d._qualified === "Yes") dl.push({ event: "enquiry_qualified", form_name: formName, journey: journey, email_sha256: match });
     // Meta: real submissions only (fbq exists only after cookie consent). Campaigns should optimise on QualifiedEnquiry.
     if (typeof window.fbq === "function") {
       window.fbq("trackCustom", "EnquirySubmitted", { journey: journey });

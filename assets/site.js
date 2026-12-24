@@ -9,7 +9,6 @@ var HUBSPOT_FORMS = {
   "Welcome Gifts Contact Form": "5d9d2b9e-6e42-4825-b3d0-f5ec2dc9fde7"
 };
 var NOTIFY_EMAIL = "b2b@sunofabeach.com";
-var META_PIXEL = "308564577916321"; // "Sun of a Beach | B2B", the one Tag Manager loads
 var LABELS = {
   "company name": "Company", "full name": "Full name", email: "Email", phone: "Phone",
   interested_in: "Interested in", property_type: "Type of property", property_size: "Size",
@@ -138,6 +137,7 @@ document.addEventListener("submit", function (e) {
   try { formName = JSON.parse(form.dataset.options || "{}").name || ""; } catch (_) {}
 
   // The email in scrambled form (SHA-256), so Google can match the enquiry to an ad click. Used only after cookie consent.
+  // (Meta does the same by itself: "automatic advanced matching" is switched on for the pixel.)
   var emailNorm = String(d.email || "").trim().toLowerCase(), emailHash = "";
   try {
     crypto.subtle.digest("SHA-256", new TextEncoder().encode(emailNorm)).then(function (buf) {
@@ -170,8 +170,6 @@ document.addEventListener("submit", function (e) {
     if (d._qualified === "Yes") dl.push({ event: "enquiry_qualified", form_name: formName, journey: journey, email_sha256: match });
     // Meta: real submissions only (fbq exists only after cookie consent). Campaigns should optimise on QualifiedEnquiry.
     if (typeof window.fbq === "function") {
-      // Same pixel as Tag Manager loads: this only hands it the email, which the pixel scrambles before sending.
-      if (emailNorm) window.fbq("init", META_PIXEL, { em: emailNorm });
       window.fbq("trackCustom", "EnquirySubmitted", { journey: journey });
       if (d._qualified === "Yes") window.fbq("trackCustom", "QualifiedEnquiry", { journey: journey });
     }

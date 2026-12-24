@@ -95,7 +95,7 @@
       if (a.li_fat_id) parts.push("LinkedIn click");
       if (!parts.length) parts.push(a.referrer ? "referral: " + a.referrer.replace(/^https?:\/\//, "").split("/")[0] : "direct / organic");
       if (a.landing_page) parts.push("landed on " + a.landing_page);
-      if (a.days_ago !== undefined) parts.push("first came " + a.days_ago + " day" + (a.days_ago === 1 ? "" : "s") + " ago");
+      if (a.days_ago !== undefined) parts.push(a.days_ago ? "first came " + a.days_ago + " day" + (a.days_ago === 1 ? "" : "s") + " ago" : "first came earlier today");
       return parts.join(", ");
     };
   }

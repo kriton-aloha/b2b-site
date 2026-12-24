@@ -1,6 +1,6 @@
 // Shared by every page with an enquiry form AND by the server (functions/api/enquiry.js).
 // 1. The qualified-lead rule: the ONE place it lives. Change it here only.
-// 2. Lead source: UTMs and click ids from the landing address, kept for the visit (browser only).
+// 2. Lead source: UTMs and click ids from the landing address, kept for the visit, and for 90 days after cookie consent (browser only).
 (function (root) {
   var FORM_TYPES = {
     "Hospitality Contact Form": "hospitality",
@@ -56,6 +56,29 @@
       }
       return saved || {};
     })();
+    // Remembered for 90 days once the visitor accepts cookies: a later visit that arrives with no tags
+    // (typed address, bookmark) keeps the ad or link that brought them the last time.
+    var KEEP = "soab_source", KEEP_DAYS = 90;
+    function tagged(a) { return UTM_KEYS.concat(CLICK_KEYS).some(function (k) { return !!a[k]; }); }
+    if (!tagged(api.ATTR)) {
+      try {
+        var kept = JSON.parse(localStorage.getItem(KEEP) || "null");
+        var age = kept && kept.t ? Math.floor((Date.now() - kept.t) / 864e5) : -1;
+        if (kept && kept.a && age >= 0 && age <= KEEP_DAYS) api.ATTR = Object.assign({}, kept.a, { days_ago: age });
+        else if (kept) localStorage.removeItem(KEEP);
+      } catch (_) {}
+    }
+    api.remember = function () {
+      try {
+        var cc = window.pressidiumCookieConsent;
+        if (!cc || !cc.allowedCategory) return;                                   // banner not ready: change nothing
+        if (!cc.allowedCategory("analytics")) { localStorage.removeItem(KEEP); return; } // no consent: keep nothing
+        if (tagged(api.ATTR) && api.ATTR.days_ago === undefined) localStorage.setItem(KEEP, JSON.stringify({ a: api.ATTR, t: Date.now() }));
+      } catch (_) {}
+    };
+    window.addEventListener("pressidium-cookie-consent-accepted", api.remember);
+    window.addEventListener("pressidium-cookie-consent-changed", api.remember);
+    window.addEventListener("load", function () { setTimeout(api.remember, 1500); });
     api.hasTags = function () {
       var a = api.ATTR;
       return UTM_KEYS.concat(CLICK_KEYS).some(function (k) { return !!a[k]; });
@@ -72,6 +95,7 @@
       if (a.li_fat_id) parts.push("LinkedIn click");
       if (!parts.length) parts.push(a.referrer ? "referral: " + a.referrer.replace(/^https?:\/\//, "").split("/")[0] : "direct / organic");
       if (a.landing_page) parts.push("landed on " + a.landing_page);
+      if (a.days_ago !== undefined) parts.push("first came " + a.days_ago + " day" + (a.days_ago === 1 ? "" : "s") + " ago");
       return parts.join(", ");
     };
   }

@@ -30,4 +30,20 @@
     "html.force--consent #c-bns{align-items:center;gap:.5rem}html.force--consent #c-bns button{flex:1;margin:0}" +
     "html.force--consent #c-bns.swap button:first-child,html.force--consent #c-bns.swap button:first-child:hover{background:transparent;text-decoration:underline}";
   document.head.appendChild(css);
+
+  // How many visitors see the wall and how many accept: numbers per day only, nothing about the person (functions/api/consent.js)
+  function count(e) { try { navigator.sendBeacon("/api/consent", JSON.stringify({ e: e })); } catch (_) {} }
+  window.addEventListener("load", function () {
+    setTimeout(function () {
+      if (!document.documentElement.classList.contains("show--consent")) return;
+      var seen = false;
+      try { seen = !!sessionStorage.getItem("soab_wall"); sessionStorage.setItem("soab_wall", "1"); } catch (_) {}
+      if (!seen) count("shown");
+      window.addEventListener("pressidium-cookie-consent-accepted", function () {
+        var cc = window.pressidiumCookieConsent, all = false;
+        try { all = cc.allowedCategory("analytics") && cc.allowedCategory("targeting"); } catch (_) {}
+        count(all ? "accepted" : "limited");
+      }, { once: true });
+    }, 800);
+  });
 })();

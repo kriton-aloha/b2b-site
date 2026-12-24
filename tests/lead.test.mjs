@@ -127,3 +127,20 @@ test("an odd page address is not stored", () => {
   const f = _hubspot.contactFields({ formName: H, d: { _page: "javascript:x" }, isQualified: false, qualifiedReason: "x" });
   assert.equal(f.b2b_enquiry_page, ""); assert.equal(f.b2b_qualified, "no");
 });
+
+test("cookie wall counter: counts by day and kind, refuses anything else", async () => {
+  const { onRequestPost: post, onRequestGet: get } = await import("../functions/api/consent.js");
+  const store = new Map();
+  const COUNTS = {
+    put: async (k, v) => { store.set(k, v); },
+    list: async ({ prefix }) => ({ keys: [...store.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }),
+  };
+  const send = (e) => post({ request: new Request("https://x/api/consent", { method: "POST", body: JSON.stringify({ e }) }), env: { COUNTS } });
+  assert.equal((await send("shown")).status, 204);
+  assert.equal((await send("shown")).status, 204);
+  assert.equal((await send("accepted")).status, 204);
+  assert.equal((await send("anything")).status, 400);
+  const out = await (await get({ env: { COUNTS } })).json();
+  assert.deepEqual(Object.values(out.days), [{ shown: 2, accepted: 1 }]);
+  assert.equal((await post({ request: new Request("https://x", { method: "POST", body: "{}" }), env: {} })).status, 204); // no store: does nothing
+});

@@ -200,3 +200,15 @@ document.addEventListener("submit", function (e) {
   }, { rootMargin: "300px 0px" });
   vids.forEach(function (v) { io.observe(v); });
 })();
+
+// ---------- Phone and email clicks: a soft signal of interest ----------
+// Sent to Meta as "Contact" (never "Lead": only a sent enquiry is a lead). fbq exists only after cookie consent.
+document.addEventListener("click", function (e) {
+  var a = e.target.closest && e.target.closest('a[href^="tel:"], a[href^="mailto:"]');
+  if (!a) return;
+  var href = a.getAttribute("href");
+  if (/^mailto:/.test(href) && !/@sunofabeach\.com/.test(href)) return; // not our address
+  var method = /^tel:/.test(href) ? "phone" : "email";
+  (window.dataLayer = window.dataLayer || []).push({ event: "contact_click", method: method });
+  if (typeof window.fbq === "function") window.fbq("track", "Contact", { method: method });
+}, true);

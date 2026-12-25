@@ -4,6 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { onRequestPost, _hubspot } from "../functions/api/enquiry.js";
+import * as verdictApi from "../functions/api/verdict.js";
 
 const { qualification, enquiryType } = globalThis.SOAB;
 const H = "Hospitality Contact Form";
@@ -143,4 +144,39 @@ test("cookie wall counter: counts by day and kind, refuses anything else", async
   const out = await (await get({ env: { COUNTS } })).json();
   assert.deepEqual(Object.values(out.days), [{ shown: 2, accepted: 1 }]);
   assert.equal((await post({ request: new Request("https://x", { method: "POST", body: "{}" }), env: {} })).status, 204); // no store: does nothing
+});
+
+test("lead verdict: the email carries three links; opening one changes nothing, choosing writes the verdict", async () => {
+  const calls = world({ contact: { id: "55", properties: {} } });
+  await post({ ...base, property_type: "Hotel", property_size: "50–99 rooms" });
+  const team = emails(calls)[0].body;
+  const links = [...team.htmlContent.matchAll(/href="([^"]*\/api\/verdict[^"]*)"/g)].map((m) => m[1].replace(/&amp;/g, "&"));
+  assert.equal(links.length, 3);
+  assert.ok(!links.join(" ").includes("test@example.com")); // no address in the link
+  assert.equal(hub(calls).find((c) => c.method === "PATCH").body.properties.b2b_lead_verdict, ""); // a new enquiry waits for a verdict
+  const env = { HUBSPOT_TOKEN: "test" };
+  const url = new URL(links.find((l) => l.includes("v=too_small")));
+
+  calls.length = 0;
+  const shown = await verdictApi.onRequestGet({ request: new Request(url), env });
+  assert.equal(shown.status, 200); assert.equal(calls.length, 0); // a mail scanner opening the link writes nothing
+  assert.match(await shown.text(), /f-too_small"\)\.submit/);
+
+  const choose = (t, v) => verdictApi.onRequestPost({ request: new Request("https://preview.example/api/verdict", { method: "POST", body: new URLSearchParams({ t, v }) }), env });
+  const saved = await choose(url.searchParams.get("t"), "too_small");
+  assert.equal(saved.status, 200);
+  assert.ok(calls[0].url.includes("/contacts/test%40example.com?idProperty=email"));
+  assert.deepEqual(calls[0].body, { properties: { b2b_lead_verdict: "too_small" } });
+
+  calls.length = 0;
+  assert.equal((await choose("made-up", "good")).status, 400);
+  assert.equal((await choose(url.searchParams.get("t"), "great")).status, 400);
+  assert.equal((await verdictApi.onRequestGet({ request: new Request("https://preview.example/api/verdict?v=good&t=" + url.searchParams.get("t")), env: { HUBSPOT_TOKEN: "other" } })).status, 400);
+  assert.equal(calls.length, 0);
+});
+
+test("without a HubSpot token the email has no verdict links", async () => {
+  const calls = world();
+  await post(base, { BREVO_API_KEY: "test" });
+  assert.ok(!emails(calls)[0].body.htmlContent.includes("/api/verdict"));
 });

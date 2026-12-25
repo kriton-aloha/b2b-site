@@ -25,6 +25,9 @@ Qualified: hotel/resort/boutique 20+ rooms, villas 5+, beach club 50+ sunbeds, y
 
 Successful submissions push `enquiry_submitted` (with `qualified`) and, when qualified, `enquiry_qualified` to the dataLayer, and send Meta custom events `EnquirySubmitted` / `QualifiedEnquiry` (after cookie consent). A bot that fills the hidden field sees a plain message without the success class, so no conversion is counted.
 
+## Softer signals
+`assets/site.js` also pushes `form_started` (the visitor typed into an enquiry form) and `engaged_visit` (a second page or later, 30 seconds on screen) to the dataLayer, once per visit, and sends Meta the custom events `FormStarted` / `EngagedVisit` after cookie consent. They exist for ads to learn from when enquiries are few. Neither is a lead.
+
 ## HubSpot contact fields
 With the secret `HUBSPOT_TOKEN` (a HubSpot private app token that may write contacts), `functions/api/enquiry.js` also fills these fields on the contact, found by email (created if the form call has not made it yet). The server decides "qualified" itself; it does not trust the browser. They describe the latest enquiry; the history is HubSpot's form submissions.
 

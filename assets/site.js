@@ -224,3 +224,32 @@ document.addEventListener("click", function (e) {
   (window.dataLayer = window.dataLayer || []).push({ event: "contact_click", method: method });
   if (typeof window.fbq === "function") window.fbq("track", "Contact", { method: method });
 }, true);
+
+// ---------- Softer signals of interest, for ads to learn from when enquiries are few ----------
+// Neither is a lead: only a sent enquiry is. Each is sent once per visit, and reaches Meta only after cookie consent.
+(function () {
+  function once(name) {
+    try { if (sessionStorage.getItem("soab_" + name)) return false; sessionStorage.setItem("soab_" + name, "1"); } catch (_) {}
+    return true;
+  }
+  function send(event, meta) {
+    if (!once(event)) return;
+    (window.dataLayer = window.dataLayer || []).push({ event: event });
+    if (typeof window.fbq === "function") window.fbq("trackCustom", meta);
+  }
+
+  // Form started: the visitor typed into an enquiry form.
+  document.addEventListener("input", function (e) {
+    var form = e.target && e.target.closest && e.target.closest("form.breakdance-form");
+    if (form) send("form_started", "FormStarted");
+  }, true);
+
+  // Engaged visit: on a second page or later, with 30 seconds of it actually on screen.
+  var here = location.hostname, cameFromUs = false;
+  try { cameFromUs = !!document.referrer && new URL(document.referrer).hostname === here; } catch (_) {}
+  if (!cameFromUs || /^\/thank-you\//.test(location.pathname)) return;
+  var seen = 0, timer = setInterval(function () {
+    if (document.visibilityState !== "visible") return;
+    if (++seen >= 30) { clearInterval(timer); send("engaged_visit", "EngagedVisit"); }
+  }, 1000);
+})();

@@ -9,6 +9,7 @@
 //                               the contact's b2b_ fields (qualified, enquiry type, UTMs, click ids). Without it, emails only.
 
 import "../../assets/lead.js"; // the one qualified-lead rule, shared with the browser (sets globalThis.SOAB)
+import { VERDICTS, sealTicket } from "./verdict.js"; // the team's own verdict on the lead (buttons in the team email)
 const { qualification, enquiryType, sizeOf, UTM_KEYS, CLICK_KEYS } = globalThis.SOAB;
 
 const SITE = "https://b2b.sunofabeach.com";
@@ -87,13 +88,17 @@ export async function onRequestPost({ request, env }) {
 
   const subject = `${form.label} - Business Enquiry from ${company || name} - ${ref}`;
 
+  // Verdict links for the team email (only with HubSpot connected, where the verdict is kept)
+  const ticket = await sealTicket(env.HUBSPOT_TOKEN, { e: email, c: company || name });
+  const verdict = ticket ? Object.keys(VERDICTS).map((v) => [VERDICTS[v], new URL(`/api/verdict?v=${v}&t=${ticket}`, request.url).href]) : [];
+
   const team = {
     from: env.FROM_TEAM || "B2B Website <website@sunofabeach.com>",
     to: (env.NOTIFY_TO || "b2b@sunofabeach.com").split(",").map((s) => s.trim()),
     reply_to: `${name} <${email}>`,
     subject,
-    html: teamHtml({ form, name, company: company || name, email, phone: val(d.phone), rows: [...rows, ["Qualified", "", `${isQualified ? "Yes" : "No"} (${qualifiedReason})`, "qualified"], ...(val(d._source) ? [["Source", "Πηγή", val(d._source).slice(0, 300), "source"]] : [])], message, when, page: val(d._page), subject }),
-    text: `${subject}\n\n${rows.map((r) => `${r[0]}: ${r[2]}`).join("\n")}\nSource: ${val(d._source) || "unknown"}\n\nMessage:\n${message}\n\nSent ${when} from ${SITE}${val(d._page)}\nReply to this email to answer the client directly.`,
+    html: teamHtml({ form, name, company: company || name, email, phone: val(d.phone), rows: [...rows, ["Qualified", "", `${isQualified ? "Yes" : "No"} (${qualifiedReason})`, "qualified"], ...(val(d._source) ? [["Source", "Πηγή", val(d._source).slice(0, 300), "source"]] : [])], message, when, page: val(d._page), subject, verdict }),
+    text: `${subject}\n\n${rows.map((r) => `${r[0]}: ${r[2]}`).join("\n")}\nSource: ${val(d._source) || "unknown"}\n\nMessage:\n${message}${verdict.length ? "\n\nHow good is this lead?\n" + verdict.map(([l, u]) => `${l}: ${u}`).join("\n") : ""}\n\nSent ${when} from ${SITE}${val(d._page)}\nReply to this email to answer the client directly.`,
   };
 
   const client = {
@@ -154,6 +159,7 @@ function contactFields({ formName, d, isQualified, qualifiedReason }) {
     b2b_size: clip(sizeOf(d), 100),
     b2b_enquiry_page: page.startsWith("/") ? page : "",
     b2b_last_enquiry_at: new Date().toISOString(),
+    b2b_lead_verdict: "", // a new enquiry waits for a new verdict
     b2b_landing_page: clip(a.landing_page, 200),
     b2b_referrer: clip(a.referrer, 200),
     b2b_sales_ref: clip(d._ref, 100),
@@ -228,7 +234,7 @@ function button(href, text, solid) {
     solid ? `background:${GOLD};color:#ffffff;border:1px solid ${GOLD};` : `background:#ffffff;color:${INK};border:1px solid ${INK};`}">${text}</a>`;
 }
 
-function teamHtml({ form, name, company, email, phone, rows, message, when, page, subject }) {
+function teamHtml({ form, name, company, email, phone, rows, message, when, page, subject, verdict = [] }) {
   const linked = rows.filter((r) => r[3] !== "company name" && r[3] !== "full name").map((r) => {
     const row = [...r];
     if (r[3] === "email") row.html = `<a href="mailto:${esc(email)}" style="color:${INK};">${esc(email)}</a>`;
@@ -247,6 +253,7 @@ function teamHtml({ form, name, company, email, phone, rows, message, when, page
 ${message ? `<tr><td style="padding:16px 32px 0;"><div style="font-size:12px;letter-spacing:1px;color:${MUTED};text-transform:uppercase;margin-bottom:6px;">Message</div>
 <div style="background:${SAND};border-left:3px solid ${GOLD};padding:14px 16px;font-size:15px;line-height:23px;white-space:pre-wrap;">${esc(message)}</div></td></tr>` : ""}
 <tr><td style="padding:22px 32px 6px;">${button(reply, `Reply to ${esc(name.split(/\s+/)[0])}`, true)}${phone ? button(`tel:${esc(phone.replace(/[^\d+]/g, ""))}`, "Call") : ""}${button(hubspot, "Open in HubSpot")}</td></tr>
+${verdict.length ? `<tr><td style="padding:14px 32px 6px;"><div style="font-size:12px;letter-spacing:1px;color:${MUTED};text-transform:uppercase;margin-bottom:6px;">How good is this lead?</div>${verdict.map(([label, href]) => button(esc(href), label)).join("")}</td></tr>` : ""}
 <tr><td style="padding:10px 32px 26px;font-size:12px;color:${MUTED};line-height:18px;">Received ${esc(when)} (Athens) from <a href="${SITE}${esc(page)}" style="color:${MUTED};">${esc(page || "/")}</a>. Hitting Reply answers the client directly. They already got an automatic confirmation.</td></tr>`,
     `${name} – ${message.slice(0, 90)}`);
 }
